@@ -1,0 +1,267 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  BUILDDIR: build
+
+jobs:
+  build:
+    name: build (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Full-featured Linux build with all DDXen, runs the lightweight
+          # protocol/unit tests and the pyxtest suite. The piglit/XTS based
+          # suites are excluded because those tools are not available here
+          # (they run in the GitLab CI instead).
+          - name: default
+            meson-args: >-
+              -Dprefix=/usr
+              -Dxorg=true
+              -Dxvfb=true
+              -Dxnest=true
+              -Dxephyr=true
+              -Dxcsecurity=true
+            test-args: >-
+              --no-suite xvfb
+              --no-suite xephyr-glamor
+              --no-suite xephyr-glamor-gl
+              --no-suite xephyr-glamor-gles2
+              --no-suite xephyr-glamor-gles3
+          # Minimal core build with all optional features disabled.
+          - name: minimal
+            meson-args: >-
+              -Dprefix=/usr
+              --auto-features=disabled
+              -Dglamor=false
+              -Dglx=false
+              -Dxdmcp=false
+              -Dxdm-auth-1=false
+              -Dint10=false
+              -Dpciaccess=false
+              -Dudev=false
+              -Dudev_kms=false
+              -Dvgahw=false
+              -Dxace=false
+              -Dxcsecurity=false
+              -Dxinerama=false
+              -Dxv=false
+              -Dxvmc=false
+              -Ddrm=false
+              -Ddri1=false
+              -Ddri2=false
+              -Ddri3=false
+              -Dxorg=false
+              -Dxephyr=false
+              -Dxnest=false
+              -Dxvfb=true
+            test-args: >-
+              --no-suite xvfb
+          # AddressSanitizer build, exercises the pyxtest security suite.
+          - name: asan
+            meson-args: >-
+              -Dprefix=/usr
+              -Db_sanitize=address
+              -Db_lundef=false
+              -Dxcsecurity=true
+              -Dxorg=false
+              -Dxephyr=false
+              -Dxnest=false
+              -Dxvfb=true
+            test-args: >-
+              --suite pyxtest
+    env:
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            autoconf \
+            automake \
+            bison \
+            build-essential \
+            ccache \
+            flex \
+            git \
+            libtool \
+            meson \
+            ninja-build \
+            pkg-config \
+            xutils-dev \
+            libaudit-dev \
+            libbsd-dev \
+            libdbus-1-dev \
+            libdrm-dev \
+            libegl-dev \
+            libepoxy-dev \
+            libgbm-dev \
+            libgcrypt20-dev \
+            libgl-dev \
+            libpciaccess-dev \
+            libpixman-1-dev \
+            libselinux1-dev \
+            libsystemd-dev \
+            libudev-dev \
+            libxcvt-dev \
+            libx11-dev \
+            libx11-xcb-dev \
+            libxau-dev \
+            libxaw7-dev \
+            libxcb1-dev \
+            libxcb-damage0-dev \
+            libxcb-dri2-0-dev \
+            libxcb-dri3-dev \
+            libxcb-glx0-dev \
+            libxcb-icccm4-dev \
+            libxcb-image0-dev \
+            libxcb-keysyms1-dev \
+            libxcb-randr0-dev \
+            libxcb-render-util0-dev \
+            libxcb-render0-dev \
+            libxcb-shape0-dev \
+            libxcb-shm0-dev \
+            libxcb-sync-dev \
+            libxcb-util-dev \
+            libxcb-xf86dri0-dev \
+            libxcb-xinput-dev \
+            libxcb-xkb-dev \
+            libxcb-xv0-dev \
+            libxcursor-dev \
+            libxdamage-dev \
+            libxdmcp-dev \
+            libxext-dev \
+            libxfixes-dev \
+            libxfont-dev \
+            libxi-dev \
+            libxinerama-dev \
+            libxkbfile-dev \
+            libxmu-dev \
+            libxmuu-dev \
+            libxpm-dev \
+            libxrandr-dev \
+            libxrender-dev \
+            libxres-dev \
+            libxshmfence-dev \
+            libxss-dev \
+            libxt-dev \
+            libxtst-dev \
+            libxv-dev \
+            libxvmc-dev \
+            libxxf86vm-dev \
+            mesa-common-dev \
+            python3-pytest \
+            python3-xdist \
+            x11-utils \
+            x11-xkb-utils \
+            x11-xserver-utils \
+            xauth \
+            xfonts-base \
+            xfonts-utils \
+            xkb-data \
+            xtrans-dev \
+            xvfb
+
+      - name: Restore ccache
+        uses: actions/cache@v6
+        with:
+          path: ~/.ccache
+          key: ${{ runner.os }}-ccache-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ${{ runner.os }}-ccache-${{ matrix.name }}-
+
+      - name: Prepare ccache
+        run: |
+          echo /usr/lib/ccache >> "$GITHUB_PATH"
+          ccache -z
+
+      - name: Install newer xorgproto, xtrans and libpciaccess if needed
+        run: |
+          # xserver requires xorgproto >= 2024.1 for DRI3 1.4 and Present 1.4,
+          # and xtrans >= 1.5.1 to build with gcc >= 12. Xorg also prefers
+          # libpciaccess >= 0.19. Ubuntu 24.04 ships older versions of these,
+          # so build them from source when the packaged ones are too old
+          # (mirrors .gitlab-ci/debian-install.sh).
+          if ! pkg-config --atleast-version=2024.1 xproto; then
+            git clone --depth=1 --branch xorgproto-2024.1 \
+              https://gitlab.freedesktop.org/xorg/proto/xorgproto.git
+            pushd xorgproto
+            ./autogen.sh --prefix=/usr
+            make -j"$(nproc)"
+            sudo make install
+            popd
+            rm -rf xorgproto
+          fi
+          if ! pkg-config --atleast-version=1.5.1 xtrans; then
+            git clone --depth=1 --branch xtrans-1.6.0 \
+              https://gitlab.freedesktop.org/xorg/lib/libxtrans.git
+            pushd libxtrans
+            ./autogen.sh --prefix=/usr
+            make -j"$(nproc)"
+            sudo make install
+            popd
+            rm -rf libxtrans
+          fi
+          if ! pkg-config --atleast-version=0.19 pciaccess; then
+            git clone --depth=1 --branch libpciaccess-0.19 \
+              https://gitlab.freedesktop.org/xorg/lib/libpciaccess.git
+            pushd libpciaccess
+            meson setup _build --prefix=/usr
+            meson compile -C _build
+            sudo meson install -C _build
+            popd
+            rm -rf libpciaccess
+          fi
+
+      - name: Configure
+        run: meson setup "$BUILDDIR" ${{ matrix.meson-args }}
+
+      - name: Build
+        run: meson compile -v -C "$BUILDDIR"
+
+      - name: Test
+        run: meson test --print-errorlogs -C "$BUILDDIR" ${{ matrix.test-args }}
+
+      - name: ccache stats
+        if: always()
+        run: ccache -s
+
+      - name: Upload meson logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: meson-logs-${{ matrix.name }}
+          path: ${{ env.BUILDDIR }}/meson-logs/
+          if-no-files-found: ignore
+
+  lint:
+    name: python lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check formatting
+        run: pipx run ruff format --check --diff
+
+      - name: Check style
+        run: pipx run ruff check
