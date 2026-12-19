@@ -1,48 +1,33 @@
 #!/usr/bin/make -f
-# debian/rules for xorg-server 26.1.0 (meson)
 
 export DH_VERBOSE = 1
 
-# 保留原包的 ABI 检查、quilt 逻辑
 %:
 	dh $@ --with quilt
 
 override_dh_auto_clean:
 	dh_auto_clean
-	rm -rf debian/build build-source
+	rm -rf debian/build build-source obj-*
 
 override_dh_auto_configure:
 	dh_auto_configure -- \
-	-Dlibexecdir=lib/xorg \
-	-Dmodule_dir=lib/xorg/modules \
-	-Dxorg=true \
-	-Dxvfb=true \
-	-Dxnest=true \
-	-Dxephyr=true \
-	-Dglx=true \
-	-Ddri=true \
-	-Ddri3=true \
-	-Dglamor=true \
-	-Dsha1=nettle \
-	-Dsystemd_logind=true \
-	-Dlibunwind=true \
-	-Dselinux=true \
-	-Dxkb_path=/usr/share/X11/xkb \
-	-Dxkb_output_dir=/var/lib/xkb \
-	-Ddefault_font_path="/usr/share/fonts/X11/misc,/usr/share/fonts/X11/cyrillic,/usr/share/fonts/X11/100dpi/:unscaled,/usr/share/fonts/X11/75dpi/:unscaled,/usr/share/fonts/X11/Type1,/usr/share/fonts/X11/100dpi,/usr/share/fonts/X11/75dpi,built-ins" \
-	-Dmitshm=true \
-	-Dxres=true \
-	-Ddbe=true \
-	-Ddpms=true \
-	-Drecord=true \
-	-Dxv=true \
-	-Dxvmc=true \
-	-Dcomposite=true \
-	-Dpresent=true \
-	-Dxinerama=true \
-	-Dudev=true \
-	-Dunit_tests=true \
-	-Dsuid_wrapper=true
+	  -Dxorg=true \
+	  -Dxvfb=true \
+	  -Dxnest=true \
+	  -Dxephyr=true \
+	  -Dglx=true \
+	  -Ddri3=true \
+	  -Dglamor=true \
+	  -Dsha1=nettle \
+	  -Dsystemd_logind=true \
+	  -Dlibunwind=true \
+	  -Dselinux=true \
+	  -Dxkb_path=/usr/share/X11/xkb \
+	  -Dxkb_output_dir=/var/lib/xkb \
+	  -Ddefault_font_path="/usr/share/fonts/X11/misc,/usr/share/fonts/X11/cyrillic,/usr/share/fonts/X11/100dpi/:unscaled,/usr/share/fonts/X11/75dpi/:unscaled,/usr/share/fonts/X11/Type1,/usr/share/fonts/X11/100dpi,/usr/share/fonts/X11/75dpi,built-ins" \
+	  -Dudev=true \
+	  -Dunit_tests=true \
+	  -Dsuid_wrapper=true
 
 override_dh_auto_build:
 	dh_auto_build
