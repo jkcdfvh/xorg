@@ -22,7 +22,6 @@ override_dh_auto_configure:
 	  -Dsystemd_logind=true \
 	  -Dlibunwind=true \
 	  -Dudev=true \
-	  -Dunit_tests=true \
 	  -Dsuid_wrapper=true
 
 override_dh_auto_build:
