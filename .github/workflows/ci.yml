@@ -11,13 +11,10 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   BUILDDIR: build
-
-permissions:
-  contents: write
 
 jobs:
   build:
@@ -28,10 +25,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Full-featured Linux build with all DDXen, runs the lightweight
-          # protocol/unit tests and the pyxtest suite. The piglit/XTS based
-          # suites are excluded because those tools are not available here
-          # (they run in the GitLab CI instead).
           - name: default
             meson-args: >-
               -Dprefix=/usr
@@ -46,7 +39,6 @@ jobs:
               --no-suite xephyr-glamor-gl
               --no-suite xephyr-glamor-gles2
               --no-suite xephyr-glamor-gles3
-          # Minimal core build with all optional features disabled.
           - name: minimal
             meson-args: >-
               -Dprefix=/usr
@@ -75,7 +67,6 @@ jobs:
               -Dxvfb=true
             test-args: >-
               --no-suite xvfb
-          # AddressSanitizer build, exercises the pyxtest security suite.
           - name: asan
             meson-args: >-
               -Dprefix=/usr
@@ -113,6 +104,7 @@ jobs:
             devscripts \
             debhelper \
             dh-autoreconf \
+            pipx \
             libaudit-dev \
             libbsd-dev \
             libdbus-1-dev \
@@ -190,7 +182,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.ccache
-          key: ${{ runner.os }}-ccache-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ runner.os }}-ccache-${{ matrix.name }}
           restore-keys: |
             ${{ runner.os }}-ccache-${{ matrix.name }}-
 
@@ -201,11 +193,6 @@ jobs:
 
       - name: Install newer xorgproto, xtrans and libpciaccess if needed
         run: |
-          # xserver requires xorgproto >= 2024.1 for DRI3 1.4 and Present 1.4,
-          # and xtrans >= 1.5.1 to build with gcc >= 12. Xorg also prefers
-          # libpciaccess >= 0.19. Ubuntu 24.04 ships older versions of these,
-          # so build them from source when the packaged ones are too old
-          # (mirrors .gitlab-ci/debian-install.sh).
           if ! pkg-config --atleast-version=2024.1 xproto; then
             git clone --depth=1 --branch xorgproto-2024.1 \
               https://gitlab.freedesktop.org/xorg/proto/xorgproto.git
@@ -246,10 +233,13 @@ jobs:
       - name: Test
         run: meson test --print-errorlogs -C "$BUILDDIR" ${{ matrix.test-args }}
 
-      - name: Build deb package
+      - name: Build deb package (only default)
+        if: matrix.name == 'default'
         run: |
           dpkg-buildpackage -us -uc -b
+
       - name: Upload deb artifacts
+        if: matrix.name == 'default'
         uses: actions/upload-artifact@v7
         with:
           name: deb-${{ matrix.name }}
@@ -258,7 +248,6 @@ jobs:
             ../*.buildinfo
             ../*.changes
 
-            
       - name: ccache stats
         if: always()
         run: ccache -s
@@ -270,7 +259,6 @@ jobs:
           name: meson-logs-${{ matrix.name }}
           path: ${{ env.BUILDDIR }}/meson-logs/
           if-no-files-found: ignore
-
 
   lint:
     name: python lint
@@ -284,9 +272,9 @@ jobs:
         run: pipx run ruff format --check --diff
 
       - name: Check style
-        run: pipx run ruff release:
+        run: pipx run ruff check
 
-    
+  release:
     name: Create GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
@@ -298,25 +286,7 @@ jobs:
         uses: actions/download-artifact@v5
         with:
           path: release-assets
-
-      - name: Create Release with deb
-        uses: softprops/action-gh-release@v2
-        with:
-          generate_release_notes: true
-          files: release-assets/**/*.deb
-          
-    release:
-    name: Create GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-26.04
-    permissions:
-      contents: write
-    steps:
-      - name: Download all deb artifacts
-        uses: actions/download-artifact@v5
-        with:
-          path: release-assets
+          merge-multiple: true
 
       - name: Create Release with deb
         uses: softprops/action-gh-release@v2
