@@ -169,7 +169,7 @@ jobs:
             libxxf86vm-dev \
             mesa-common-dev \
             python3-pytest \
-            python3-xdist \
+            python3-pytest-xdist \
             x11-utils \
             x11-xkb-utils \
             x11-xserver-utils \
