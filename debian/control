@@ -3,10 +3,11 @@ Section: x11
 Priority: optional
 Maintainer: Debian X Strike Force <debian-x@lists.debian.org>
 Build-Depends:
- debhelper-compat (= 12),
+ debhelper-compat (= 13),
  po-debconf,
  quilt,
  pkgconf,
+ meson,
  bison,
  flex,
  xutils-dev (>= 1:7.6+4),
