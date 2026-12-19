@@ -105,6 +105,12 @@ jobs:
             debhelper \
             dh-autoreconf \
             pipx \
+            quilt \
+            nettle-dev \
+            libglvnd-dev \
+            libunwind-dev \
+            libegl1-mesa-dev \
+            systemd-dev \
             libaudit-dev \
             libbsd-dev \
             libdbus-1-dev \
