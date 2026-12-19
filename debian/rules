@@ -18,7 +18,7 @@ override_dh_auto_configure:
 	  -Dglx=true \
 	  -Ddri3=true \
 	  -Dglamor=true \
-	  -Dsha1=nettle \
+	  -Dsha1=libnettle \
 	  -Dsystemd_logind=true \
 	  -Dlibunwind=true \
 	  -Dselinux=true \
