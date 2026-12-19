@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches: [master]
+    tags:
+      - 'v*'
   pull_request:
   workflow_dispatch:
 
@@ -15,6 +17,9 @@ permissions:
 
 env:
   BUILDDIR: build
+
+permissions:
+  contents: write
 
 jobs:
   build:
