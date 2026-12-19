@@ -107,6 +107,9 @@ jobs:
             ninja-build \
             pkg-config \
             xutils-dev \
+            devscripts \
+            debhelper \
+            dh-autoreconf \
             libaudit-dev \
             libbsd-dev \
             libdbus-1-dev \
@@ -240,6 +243,19 @@ jobs:
       - name: Test
         run: meson test --print-errorlogs -C "$BUILDDIR" ${{ matrix.test-args }}
 
+      - name: Build deb package
+        run: |
+          dpkg-buildpackage -us -uc -b
+      - name: Upload deb artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: deb-${{ matrix.name }}
+          path: |
+            ../*.deb
+            ../*.buildinfo
+            ../*.changes
+
+            
       - name: ccache stats
         if: always()
         run: ccache -s
@@ -251,6 +267,7 @@ jobs:
           name: meson-logs-${{ matrix.name }}
           path: ${{ env.BUILDDIR }}/meson-logs/
           if-no-files-found: ignore
+
 
   lint:
     name: python lint
@@ -264,4 +281,40 @@ jobs:
         run: pipx run ruff format --check --diff
 
       - name: Check style
-        run: pipx run ruff check
+        run: pipx run ruff release:
+    name: Create GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download all deb artifacts
+        uses: actions/download-artifact@v5
+        with:
+          path: release-assets
+
+      - name: Create Release with deb
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/**/*.deb
+          
+  release:
+    name: Create GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download all deb artifacts
+        uses: actions/download-artifact@v5
+        with:
+          path: release-assets
+
+      - name: Create Release with deb
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/**/*.deb
